@@ -1,0 +1,12 @@
+<?php
+// Slots Manage page. Uses authenticated context from index.php.
+if($a==='slots_manage'&&$role==='Lecturer'){
+ $err='';
+ if($_SERVER['REQUEST_METHOD']==='POST'){check_csrf();$act=$_POST['act'];$id=(int)($_POST['id']??0);
+  if($act==='delete'){$c=$pdo->prepare("SELECT COUNT(*) FROM bookings WHERE slot_id=? AND status IN('Pending','Approved')");$c->execute([$id]);if($c->fetchColumn())$err='Cannot delete a slot with active bookings.';else{$d=$pdo->prepare("UPDATE consultation_slots SET is_active=0 WHERE id=? AND lecturer_id=?");$d->execute([$id,$uid]);flash('Slot removed.');go('index.php?action=slots_manage');}}
+  else{$date=$_POST['date'];$start=$_POST['start'];$end=$_POST['end'];$type=$_POST['type'];$loc=trim($_POST['location']??'');if(!$date||!$start||!$end||$start>=$end||strtotime("$date $start")<=time())$err='Enter a valid future date and time range.';else{$o=$pdo->prepare("SELECT id FROM consultation_slots WHERE lecturer_id=? AND slot_date=? AND is_active=1 AND start_time<? AND end_time>?");$o->execute([$uid,$date,$end,$start]);if($o->fetch())$err='This slot overlaps another slot.';else{$i=$pdo->prepare("INSERT INTO consultation_slots(lecturer_id,slot_date,start_time,end_time,consultation_type,location) VALUES(?,?,?,?,?,?)");$i->execute([$uid,$date,$start,$end,$type,$type==='Face-to-Face'?$loc:null]);flash('Consultation slot created.');go('index.php?action=slots_manage');}}}
+ }
+ $q=$pdo->prepare("SELECT s.*,(SELECT COUNT(*) FROM bookings b WHERE b.slot_id=s.id AND b.status IN('Pending','Approved')) reserved FROM consultation_slots s WHERE lecturer_id=? AND is_active=1 ORDER BY slot_date,start_time");$q->execute([$uid]);$rows=$q->fetchAll();
+ header_html('Manage Slots');echo '<h1>Manage Consultation Slots</h1><div class="split"><div class="box"><h2>Create Slot</h2>';if($err)echo '<div class="alert">'.e($err).'</div>';
+ echo '<form method="post"><input type="hidden" name="csrf" value="'.e(csrf()).'"><input type="hidden" name="act" value="create"><label>Date</label><input type="date" name="date" min="'.date('Y-m-d').'" required><label>Start time</label><input type="time" name="start" required><label>End time</label><input type="time" name="end" required><label>Type</label><select name="type"><option>Online</option><option>Face-to-Face</option></select><label>Location (face-to-face)</label><input name="location"><button>Create Slot</button></form></div><div class="box"><h2>Your Slots</h2>'.slot_table($rows).'</div></div>';footer_html();exit;
+}

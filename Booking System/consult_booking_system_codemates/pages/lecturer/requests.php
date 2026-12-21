@@ -1,0 +1,6 @@
+<?php
+// Requests page. Uses authenticated context from index.php.
+if($a==='requests'&&$role==='Lecturer'){
+ if($_SERVER['REQUEST_METHOD']==='POST'){check_csrf();$id=(int)$_POST['id'];$decision=$_POST['decision'];$new=$decision==='approve'?'Approved':'Rejected';$q=$pdo->prepare("SELECT b.student_id FROM bookings b JOIN consultation_slots s ON s.id=b.slot_id WHERE b.id=? AND s.lecturer_id=? AND b.status='Pending'");$q->execute([$id,$uid]);$student=$q->fetchColumn();if($student){$u=$pdo->prepare("UPDATE bookings SET status=? WHERE id=? AND status='Pending'");$u->execute([$new,$id]);notice($pdo,$student,$id,$new,'Your consultation request was '.strtolower($new).'.');flash('Request '.$new.'.');}else flash('Only pending requests can be changed.');go('index.php?action=requests');}
+ $q=$pdo->prepare("SELECT b.*,s.slot_date,s.start_time,s.end_time,s.consultation_type,u.name student,u.matric_number FROM bookings b JOIN consultation_slots s ON s.id=b.slot_id JOIN users u ON u.id=b.student_id WHERE s.lecturer_id=? ORDER BY b.created_at DESC");$q->execute([$uid]);$rows=$q->fetchAll();header_html('Booking Requests');echo '<h1>Booking Requests</h1><div class="box">'.request_table($rows).'</div>';footer_html();exit;
+}
